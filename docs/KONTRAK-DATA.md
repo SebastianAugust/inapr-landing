@@ -2,7 +2,23 @@
 
 Landing menampilkan dua daftar yang bisa berasal dari backend: **anggota** (#anggota, /anggota) dan **arsip webinar** (#kegiatan, /webinar).
 Kode: `src/data/api.ts` (`getMembers()`, `getArchives()`). Untuk kedua daftar ini landing **hanya membaca** (GET) dan **hanya memakai anon key**.
-Kegiatan dan formulir pendaftaran (GET `activities`, POST `registrations`, POST `activities/{id}/register`) adalah kontrak **USULAN**: lihat bagian "Kegiatan dan pendaftaran".
+Kegiatan, berita, publikasi, dan formulir pendaftaran (GET `activities`/`news`/`publications`, POST `registrations`, POST `activities/{id}/register`)
+dulu kontrak **USULAN**; sekarang **diterapkan** oleh app web (Next, MySQL) yang menyajikan landing di origin yang sama. Rincian server dan
+penyimpangannya: `web/docs/API.md` (bagian "Deviasi"). Dokumen ini sudah diselaraskan dengan kenyataan itu (R12, 2026-12-03); ringkasannya di
+bagian "Kenyataan server (web)" di bawah.
+
+## Kenyataan server (web) — ringkas
+
+| Hal | Perilaku server | Perilaku landing |
+| --- | --- | --- |
+| Galat server / DB | `503 {"ok":false,"error":"…"}` + `Retry-After` bila DB tidak terjangkau; `500` untuk galat lain | GET → data lokal / "belum ada"; POST → "Pengiriman gagal, data belum tersimpan, coba lagi" |
+| Field opsional kosong | **dihilangkan** dari objek (bukan `null`), mis. kegiatan `jenis`/`tanggal`/`tanggal_selesai`, berita `ringkasan` | field absen = kosong (semua field opsional boleh absen **atau** `null`) |
+| Cache | daftar: `Cache-Control: public, max-age=0, must-revalidate, s-maxage=300`; detail: `… s-maxage=60` | — (peramban selalu memvalidasi ulang; CDN boleh menahan 5 menit / 1 menit) |
+| Kesegaran data publik | perubahan admin bisa **tertunda sampai 5 menit** (detail: 1 menit) bila ada CDN di depan | — |
+| `persetujuan_privasi` | **wajib** `true` pada kedua POST; selain itu `400` | selalu dikirim `true` (kotak persetujuan wajib dicentang) |
+| Honeypot | server membaca `alamat_web`; terisi → `200 {"ok":true}` **tanpa menyimpan** dan mencatat alasannya di log server | **selalu mengirim** `alamat_web` apa adanya; klien tidak memutuskan apa pun |
+| `tahun_daftar` | harus number JSON (string angka ditolak `400`); tahun berjalan menurut WIB | dikirim sebagai number |
+| `403` | asal lintas-situs / tanpa `Origin` | "Pengiriman gagal" (bukan "belum aktif") |
 
 ## Pemilihan sumber
 
@@ -97,16 +113,19 @@ Field tambahan diabaikan (dibuang) oleh landing, tetapi **jangan dikirim** (liha
 
 Seluruh string dirapikan (spasi ganda → satu, dipangkas) dan dirender sebagai teks (bukan HTML).
 
-### Header respons yang disarankan
+### Header respons
 
-Data publik berubah jarang dan tidak personal, jadi boleh di-cache di CDN:
+Data publik berubah jarang dan tidak personal, jadi boleh di-cache di CDN (bukan di peramban):
 
 ```
 Content-Type: application/json; charset=utf-8
-Cache-Control: public, s-maxage=300, stale-while-revalidate=3600
+Cache-Control: public, max-age=0, must-revalidate, s-maxage=300     (daftar)
+Cache-Control: public, max-age=0, must-revalidate, s-maxage=60      (detail: activities/{id}, news/{slug})
 ```
 
-CDN menyimpan 5 menit dan boleh menyajikan salinan basi hingga 1 jam sambil menyegarkan di latar. Jangan menambahkan `Set-Cookie`; landing tidak mengirim/menerima cookie.
+Peramban selalu memvalidasi ulang (`max-age=0`); CDN boleh menyimpan 5 menit (detail 1 menit), jadi perubahan dari admin bisa **tertunda
+sampai 5 menit** bila ada CDN. `stale-while-revalidate` **tidak** dipakai lagi: direktif itu juga berlaku di peramban sehingga perubahan admin
+baru tampil hingga ±1 jam kemudian (temuan R10 di web). Jangan menambahkan `Set-Cookie`; landing tidak mengirim/menerima cookie.
 Opsional: `X-Content-Type-Options: nosniff`. Ukuran badan sebaiknya < 2 MB (landing menolak bila `Content-Length` lebih besar).
 
 ### Data sensitif: TIDAK boleh ada di endpoint publik
@@ -131,12 +150,12 @@ GET {VITE_SUPABASE_URL}/rest/v1/activity_archives
 Respons berupa array JSON polos. Keamanan bertumpu pada **RLS**: role `anon` hanya boleh `SELECT` pada kedua tabel itu
 (idealnya hanya baris & kolom di atas, mis. lewat view). Service-role key tidak boleh ada di landing.
 
-## Kegiatan dan pendaftaran (USULAN, backend belum ada)
+## Kegiatan dan pendaftaran
 
-> **Status: USULAN.** Seluruh bagian ini adalah kontrak yang diusulkan landing; backend (MySQL di Hostinger, `/api/public/*`)
-> belum ada. Landing sudah menerapkannya dan **bekerja tanpa backend**: daftar kegiatan jatuh ke data lokal, dan formulir
-> menolak kirim dengan pesan jujur ("Pendaftaran online belum aktif"). Kode: `src/data/api.ts` (GET), `src/lib/submit.ts` (POST),
-> `src/components/form/RegistrationForm.tsx`. Bila kontrak berubah, ubah di sini dan di kode yang sama.
+> **Status: diterapkan** oleh app web (Next + MySQL, `/api/public/*`), dulu USULAN. Landing tetap **bekerja tanpa backend**: daftar
+> kegiatan jatuh ke data lokal, dan formulir menolak kirim dengan pesan jujur ("Pendaftaran online belum aktif").
+> Kode: `src/data/api.ts` (GET), `src/lib/submit-core.ts` + `src/lib/submit.ts` (POST), `src/lib/registration.ts` (payload),
+> `src/components/form/RegistrationForm.tsx`. Bila kontrak berubah, ubah di sini, di kode yang sama, dan di `web/docs/API.md`.
 
 Semua panggilan **same-origin** dengan path absolut `/api/public/…` (bukan di bawah base `/landing/`), sama seperti anggota/arsip.
 POST dikirim `Content-Type: application/json`, tanpa cookie lintas-situs, batas waktu **8 detik**.
@@ -170,7 +189,7 @@ POST dikirim `Content-Type: application/json`, tanpa cookie lintas-situs, batas 
 | Field | Tipe | Wajib | Batas / aturan |
 | --- | --- | --- | --- |
 | `id` | string \| number | ya | `[A-Za-z0-9_-]{1,100}` (dipakai di URL `/kegiatan/{id}`); tidak valid → item dibuang. Stabil: jangan berubah antar-panggilan |
-| `jenis` | string | tidak | `Conference` / `Webinar` / lainnya. Awalan `conf`/`konf` → Conference, `webinar` → Webinar, selain itu Kegiatan (tidak peka huruf besar) |
+| `jenis` | string | tidak (server: dihilangkan bila kosong) | `Conference` / `Webinar` / lainnya. Awalan `conf`/`konf` → Conference, `webinar` → Webinar, selain itu Kegiatan (tidak peka huruf besar) |
 | `tanggal` | string | tidak | `YYYY-MM-DD` (timestamp ISO dipotong); tidak valid/kosong → tampil "Tanggal belum tercatat" |
 | `tanggal_selesai` | string | tidak | `YYYY-MM-DD`, untuk kegiatan beberapa hari |
 | `waktu` | string \| null | tidak | `HH:MM:SS` → `HH.MM`; teks bebas dipakai apa adanya (maks. 40) |
@@ -201,7 +220,9 @@ Request:
   "email": "contoh@institusi.ac.id",
   "institusi": "Institut Teknologi Contoh",
   "tahun_daftar": 2026,
-  "bukti_bayar": "https://example.org/bukti/123"
+  "bukti_bayar": "https://example.org/bukti/123",
+  "persetujuan_privasi": true,
+  "alamat_web": ""
 }
 ```
 
@@ -211,26 +232,28 @@ Request:
 | `email` | string | ya | format email, maks. 254 |
 | `institusi` | string | ya | 2–200 karakter |
 | `tahun_daftar` | integer | ya | tahun berjalan atau tahun berikutnya (landing hanya menawarkan dua nilai itu) |
-| `bukti_bayar` | string | tidak | **hanya tautan `http(s)`**, maks. 2000; tidak ada unggah berkas |
-
+| `bukti_bayar` | string | tidak | **hanya tautan `http(s)`**, maks. 2000; tidak ada unggah berkas; dihilangkan bila kosong |
 | `persetujuan_privasi` | boolean | ya | selalu `true`: kotak persetujuan kebijakan privasi wajib dicentang sebelum formulir bisa dikirim. Server menolak (`400`) bila bukan `true` |
+| `alamat_web` | string | ya (landing selalu mengirim) | **kolom jebakan bot**, isi apa adanya (manusia: `""`). Server: terisi → `200 {"ok":true}` tanpa menyimpan, alasan dicatat di log. Di DOM, input-nya sengaja bernama netral (`isian_q7x2k`, tanpa label) agar tidak diisi autofill |
 
-Field `persetujuan_privasi: true` dikirim juga pada pendaftaran peserta (di bawah).
+Field `persetujuan_privasi: true` dan `alamat_web` dikirim juga pada pendaftaran peserta (di bawah).
 
 ### `POST /api/public/activities/{id}/register` (peserta kegiatan)
 
 Hanya dipanggil bila `pendaftaran_dibuka` = `true`.
 
 ```json
-{ "nama": "Contoh Dua", "email": "dua@institusi.ac.id", "institusi": "Universitas Contoh", "persetujuan_privasi": true }
+{ "nama": "Contoh Dua", "email": "dua@institusi.ac.id", "institusi": "Universitas Contoh", "persetujuan_privasi": true, "alamat_web": "" }
 ```
 
-`nama` dan `email` seperti di atas; `institusi` opsional (2–200 bila ada, dihilangkan bila kosong); `persetujuan_privasi` selalu `true`.
+`nama` dan `email` seperti di atas; `institusi` opsional (2–200 bila ada, dihilangkan bila kosong); `persetujuan_privasi` selalu `true`;
+`alamat_web` = kolom jebakan (lihat di atas).
 
 ### Respons POST dan arti di landing
 
 Respons **harus selalu JSON**. Landing menganggap sukses **hanya** bila status 2xx **dan** badan `{ "ok": true }`.
-Selain itu tidak ada sukses palsu.
+Selain itu tidak ada sukses palsu, **termasuk bila kolom jebakan terisi**: landing tetap mengirim dan menampilkan jawaban server
+(pemetaan: `interpretResponse` di `src/lib/submit-core.ts`, diuji di `tests/submit.test.ts`).
 
 | Status | Badan | Tampilan landing |
 | --- | --- | --- |
@@ -238,10 +261,10 @@ Selain itu tidak ada sukses palsu.
 | `400` / `422` | `{"ok":false,"error":"pesan singkat"}` | "Server menolak data: {error}" (maks. 200 karakter, tampil sebagai teks). Pakai juga untuk pendaftaran peserta yang **ditutup** |
 | `409` | `{"ok":false,"error":"…"}` | "Data ini sudah pernah didaftarkan". **Tidak dipakai server** (lihat keputusan duplikat di bawah); landing tetap menanganinya bila suatu hari muncul |
 | `429` | `{"ok":false,"error":"…"}` | "Terlalu banyak percobaan, tunggu sebentar" |
-| `500` | `{"ok":false,"error":"…"}` | "Pengiriman gagal, data belum tersimpan" |
-| `404`, `405`, `502`, `503`, `504`, jaringan putus, timeout 8 dtk, badan bukan JSON (mis. HTML), `2xx` tanpa `ok:true` | — | "Pendaftaran online belum aktif": data **tidak** terkirim, pengguna diarahkan ke `/kontak` |
+| `500`, `503`, `403`, `413`, `415` | `{"ok":false,"error":"…"}` (JSON) | "Pengiriman gagal, data belum tersimpan. Coba lagi beberapa saat lagi" (server aktif tetapi menolak/gagal; `503` = DB tidak terjangkau) |
+| `404`, `405`, `502`, `504`, status apa pun **tanpa** badan JSON (mis. `503` dari gateway, HTML), jaringan putus, timeout 8 dtk, `2xx` tanpa `ok:true` | — | "Pendaftaran online belum aktif": data **tidak** terkirim, pengguna diarahkan ke `/kontak` |
 
-Jangan memakai `403`/`401` untuk penolakan yang ingin dijelaskan ke pengguna (landing menampilkannya sebagai "belum aktif"); pakai `400`.
+Pesan `403`/`413`/`415` tidak ditampilkan ke pengguna (hanya "Pengiriman gagal"); untuk penolakan yang ingin dijelaskan, pakai `400` + `error`.
 
 ### Kewajiban sisi server (USULAN)
 
@@ -252,8 +275,9 @@ Landing hanyalah antarmuka; **semua kontrol keamanan ada di backend**:
 2. **Batas panjang** kolom basis data sama dengan tabel di atas; potong/tolak, jangan simpan lebih panjang.
 3. **Query terparameter / prepared statement** untuk semua akses MySQL. Tanpa penggabungan string SQL, termasuk untuk `{id}` di URL.
 4. **Rate limit per IP** (dan per email) pada kedua endpoint POST → `429`. Tambahkan CAPTCHA/Turnstile bila ada penyalahgunaan.
-5. **Honeypot**: honeypot landing hanya di klien (kolom `alamat_web`; bila terisi formulir tidak mengirim apa pun), jadi server tidak melihatnya.
-   Server tetap butuh rate limit dan, bila perlu, honeypot/captcha miliknya sendiri.
+5. **Honeypot ditangani server**: landing selalu mengirim `alamat_web` apa adanya dan tidak memutuskan apa pun di klien (dulu klien
+   "pura-pura sukses" tanpa mengirim bila kolom itu terisi; autofill peramban bisa mengisinya sehingga pendaftaran asli hilang diam-diam).
+   Server: `alamat_web` terisi → `200 {"ok":true}` tanpa menyimpan, alasan dicatat di log (tanpa data pribadi). Rate limit tetap wajib.
 6. **Tidak mengembalikan data privat**: respons sukses hanya `{ "ok": true }` (tanpa id, tanpa gema data). Pesan galat singkat dan tidak membocorkan
    detail internal (tanpa stack trace, tanpa nama tabel). **Keputusan duplikat email:** untuk email yang sudah terdaftar server TETAP menjawab `200 {"ok":true}` (tanpa membocorkan keberadaan email; duplikat ditangani pengurus saat verifikasi). Status `409` tidak dipakai.
 7. **CORS same-origin**: tidak mengirim header `Access-Control-Allow-Origin` untuk POST; periksa `Origin`/`Sec-Fetch-Site` agar hanya situs sendiri yang bisa
@@ -291,7 +315,7 @@ Maks. 500 item; diurutkan ulang di klien (tanggal terbaru dulu). Semua field lai
 ## Perilaku saat gagal
 
 Timeout **4 detik** per permintaan (termasuk membaca badan). Landing memakai **data lokal** bila: sumber tidak diatur, jaringan/CORS gagal,
-timeout, status bukan 2xx, respons lebih dari 2 MB (bila `Content-Length` ada), bentuk respons tidak sesuai, atau tidak ada item valid.
+timeout, status bukan 2xx (termasuk `503` DB tidak tersedia dan `500`), respons lebih dari 2 MB (bila `Content-Length` ada), bentuk respons tidak sesuai, atau tidak ada item valid.
 Tidak ada error yang dilempar ke UI; `LoadNotice` ("Memuat…") tampil selama menunggu dan pesan galat hanya muncul bila data lokal pun gagal dimuat.
 Di dev server, alasan fallback dicetak sebagai `console.warn("[data] …")`.
 
@@ -306,9 +330,9 @@ Catatan: sumber jauh yang menjawab sukses menggantikan seluruh data lokal. Angka
 * Mode (b): Supabase sudah mengirim header CORS. Tidak ada proxy.
 * Landing tidak mengirim cookie (`credentials: 'omit'`).
 
-## Berita dan publikasi (USULAN, backend belum ada)
+## Berita dan publikasi
 
-> **Status: USULAN.** Backend akan mengikuti kontrak ini PERSIS. Landing sudah menerapkannya dan bekerja tanpa backend:
+> **Status: diterapkan** oleh app web (dulu USULAN; field opsional kosong dihilangkan, lihat "Kenyataan server"). Landing tetap bekerja tanpa backend:
 > tanpa API (tidak ada/gagal/timeout/kosong) halaman `/berita` dan `/publikasi` menampilkan "Belum ada berita/publikasi" (tidak ada konten karangan),
 > sedangkan section #berita dan #publikasi di home mempertahankan konten placeholder. Kode: `src/data/api.ts` (`getNews`, `getNewsItem`, `getPublications`).
 > Berita dikelola lewat halaman admin (di luar landing). Same-origin, path absolut `/api/public/…`, GET, tanpa cookie, timeout 4 detik, maks. badan 2 MB (seperti kegiatan).
@@ -353,7 +377,7 @@ Catatan: sumber jauh yang menjawab sukses menggantikan seluruh data lokal. Angka
 | `sumber` | string \| null | tidak | nama jurnal/prosiding, maks. 300 |
 | `url` | string \| null | tidak | **hanya `http(s)`**, maks. 2000 |
 
-Larangan data sensitif sama seperti endpoint publik lain. Header cache yang disarankan sama (`s-maxage=300`).
+Larangan data sensitif sama seperti endpoint publik lain. Header cache sama (`max-age=0, must-revalidate, s-maxage=300`).
 Fallback publikasi lokal: tidak ada (`KONTEN-LAMA.md` tidak memuat fakta publikasi).
 
 ## Menyusul

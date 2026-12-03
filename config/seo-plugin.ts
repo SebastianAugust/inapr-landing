@@ -1,6 +1,7 @@
 import type { HtmlTagDescriptor, Plugin } from 'vite'
 import { resolve } from 'node:path'
 import { PAGES, previewNotFound, routeRewrite, type PageDef } from './pages.ts'
+import { THEME_SCRIPT, withLightDefault } from './theme.ts'
 
 /**
  * JSON-LD Organization. HANYA fakta asli dari situs lama:
@@ -39,33 +40,6 @@ const OG_IMAGE = { path: 'og.png', width: '1200', height: '630' }
 const PRELOAD_FONT = /(montserrat-latin-(300|800)|hind-siliguri-latin-400)-normal-[\w-]+\.woff2$/
 /** Sumber chunk engine titik 3D (dimuat dinamis setelah load + idle oleh <PointField />). */
 const ENGINE_SOURCE = /\/src\/pointfield\/engine\.ts$/
-
-/**
- * Script anti-flash tema + bahasa untuk halaman selain index.html (index.html memuat salinannya sendiri).
- * Kunci localStorage harus sama dengan src/hooks/useTheme.ts dan src/i18n/useI18n.ts.
- */
-const THEME_SCRIPT = `;(function () {
-  var root = document.documentElement
-  var pref = null
-  var lang = null
-  try {
-    pref = localStorage.getItem('inapr-theme')
-    lang = localStorage.getItem('inapr-lang')
-  } catch (e) {}
-  var theme = pref === 'light' || pref === 'dark' ? pref : null
-  if (!theme) {
-    var dark = false
-    try {
-      dark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    } catch (e) {}
-    theme = dark ? 'dark' : 'light'
-  }
-  root.setAttribute('data-theme', theme)
-  root.setAttribute('lang', lang === 'en' ? 'en' : 'id')
-  var bar = theme === 'dark' ? '#250001' : '#f1e9e4'
-  var metas = document.querySelectorAll('meta[name="theme-color"]')
-  for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', bar)
-})()`
 
 /** Sama dengan <noscript><style> di index.html: sembunyikan kontrol yang butuh JS, tampilkan menu di mobile. */
 const NOSCRIPT_STYLE = `<style>.js-only{display:none !important}@media (max-width:767px){#site-menu{display:flex !important;order:3;flex-basis:100%;position:static !important;box-shadow:none !important;border:0 !important;padding:0 0 1rem !important}}</style>`
@@ -132,7 +106,7 @@ export function seo(siteUrl: string | undefined): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      handler(_html, ctx) {
+      handler(html, ctx) {
         const page = pageOf(ctx.path)
         const home = page.key === 'home'
         const meta = (attrs: Record<string, string>): HtmlTagDescriptor => ({ tag: 'meta', attrs, injectTo: 'head' })
@@ -161,9 +135,9 @@ export function seo(siteUrl: string | undefined): Plugin {
         } else {
           // Halaman lain: kepala dokumen yang di index.html ditulis tangan.
           tags.push(
-            meta({ name: 'color-scheme', content: 'light dark' }),
-            meta({ name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f1e9e4' }),
-            meta({ name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#250001' }),
+            // Default TERANG (sama dengan index.html); gelap hanya lewat data-theme pilihan pengguna.
+            meta({ name: 'color-scheme', content: 'light' }),
+            meta({ name: 'theme-color', content: '#f1e9e4' }),
             meta({ property: 'og:type', content: 'website' }),
             meta({ property: 'og:site_name', content: 'INAPR' }),
             meta({ property: 'og:locale', content: 'id_ID' }),
@@ -195,7 +169,8 @@ export function seo(siteUrl: string | undefined): Plugin {
             })
           }
         }
-        return tags
+        // data-theme="light" langsung di <html> (juga di HTML prerender): benar sebelum script mana pun jalan.
+        return { html: withLightDefault(html), tags }
       },
     },
     generateBundle() {

@@ -171,19 +171,28 @@ export function CheckboxField({ id, name, checked, onChange, error, children }: 
 }
 
 /**
- * Kolom jebakan bot: tidak terlihat, tidak bisa difokus, tidak diumumkan pembaca layar. Manusia tidak
- * mengisinya; bila terisi, formulir berpura-pura sukses tanpa mengirim.
+ * Kolom jebakan bot (honeypot). Manusia tidak melihat/mengisinya; isinya SELALU ikut dikirim (payload `alamat_web`)
+ * dan server yang memutuskan (lib/registration.ts). Agar autofill peramban / pengelola sandi tidak mengisinya:
+ * - nama, id, dan teks pendamping netral (tidak mirip alamat, nama, email, telepon, kode, atau sandi);
+ * - autocomplete="off" + atribut abaikan untuk 1Password, LastPass, Bitwarden, Dashlane;
+ * - tanpa <label> (dulu "Alamat web", yang dicocokkan autofill sebagai kolom alamat).
+ * Tidak terlihat (di luar layar, BUKAN display:none, supaya bot tetap "melihat"), tidak bisa difokus (tabIndex -1),
+ * tidak diumumkan pembaca layar (aria-hidden pada pembungkus dan input).
  */
-export function Honeypot({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function Honeypot({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden">
-      <label htmlFor="alamat-web">Alamat web</label>
+    <div aria-hidden="true" className="pointer-events-none absolute -left-[9999px] top-0 h-px w-px overflow-hidden">
       <input
-        id="alamat-web"
-        name="alamat_web"
+        id={id}
+        name="isian_q7x2k"
         type="text"
         tabIndex={-1}
+        aria-hidden="true"
         autoComplete="off"
+        data-1p-ignore="true"
+        data-lpignore="true"
+        data-bwignore="true"
+        data-form-type="other"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

@@ -1,0 +1,15 @@
+# R12 — inapr-frontend: git status --short (read-only, 2026-12-03)
+# Tidak ada git add/commit; berkas di bawah belum di-commit.
+ M config/seo-plugin.ts
+ M docs/KONTRAK-DATA.md
+ M index.html
+ M package.json
+ M src/components/form/Field.tsx
+ M src/components/form/RegistrationForm.tsx
+ M src/hooks/useTheme.ts
+ M src/lib/submit.ts
+?? config/theme.ts
+?? docs/log/02-files.txt
+?? src/lib/registration.ts
+?? src/lib/submit-core.ts
+?? tests/

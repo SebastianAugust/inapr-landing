@@ -1,14 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { FieldCopy, SuccessCopy } from '@/i18n/types'
 import { useI18n } from '@/i18n/useI18n'
-import {
-  LIMITS,
-  clean,
-  validateEmail,
-  validateOptionalUrl,
-  validateText,
-  type FieldError,
-} from '@/lib/forms'
+import { LIMITS, validateEmail, validateOptionalUrl, validateText, type FieldError } from '@/lib/forms'
+import { submitRegistration } from '@/lib/registration'
 import { ROUTE } from '@/lib/routes'
 import { postJson, type SubmitResult } from '@/lib/submit'
 import { buttonGhost, buttonPrimary, cx } from '@/lib/ui'
@@ -35,9 +29,9 @@ interface RegistrationFormProps {
  * Formulir pendaftaran (anggota atau peserta kegiatan). Aturan:
  * - validasi di klien dengan pesan spesifik per kolom (aria-live) + ringkasan galat yang menerima fokus;
  * - tombol kirim nonaktif selama mengirim, timeout 8 detik (lib/submit.ts);
- * - sukses HANYA bila server menjawab { ok: true }. API tidak ada / tak terjangkau → kotak "belum aktif";
- *   TIDAK PERNAH sukses palsu. Pengecualian satu-satunya: kolom jebakan bot (honeypot) terisi → berpura-pura sukses
- *   tanpa mengirim, supaya bot tidak belajar;
+ * - sukses HANYA bila server menjawab 2xx + { ok: true }. API tidak ada / tak terjangkau → kotak "belum aktif";
+ *   TIDAK PERNAH sukses palsu, juga bila kolom jebakan bot (honeypot) terisi: nilainya ikut dikirim sebagai
+ *   `alamat_web` dan server yang memutuskan (lib/registration.ts);
  * - isian tidak disimpan di localStorage dan tidak dicatat ke konsol.
  */
 export function RegistrationForm({ idPrefix, endpoint, kind, fields, submitLabel, success }: RegistrationFormProps) {
@@ -118,29 +112,15 @@ export function RegistrationForm({ idPrefix, endpoint, kind, fields, submitLabel
       setSummaryTick((n) => n + 1)
       return
     }
-    // Jebakan bot terisi: pura-pura sukses, tidak ada yang dikirim.
-    if (honey.trim() !== '') {
-      setDone(true)
-      return
-    }
-    const body = member
-      ? {
-          nama: clean(nama),
-          email: email.trim(),
-          institusi: clean(institusi),
-          tahun_daftar: Number(tahun),
-          ...(bukti.trim() ? { bukti_bayar: bukti.trim() } : {}),
-          // Kotak persetujuan wajib sudah dicentang (validate); dikirim sebagai bukti persetujuan.
-          persetujuan_privasi: true,
-        }
-      : {
-          nama: clean(nama),
-          email: email.trim(),
-          ...(clean(institusi) ? { institusi: clean(institusi) } : {}),
-          persetujuan_privasi: true,
-        }
     setSending(true)
-    const result = await postJson(endpoint, body)
+    const result = await submitRegistration(postJson, endpoint, kind, {
+      nama,
+      email,
+      institusi,
+      tahun,
+      bukti: member && fields.bukti ? bukti : '',
+      honeypot: honey,
+    })
     setSending(false)
     if (result.status === 'ok') {
       // Hapus isian dari memori; tampilan sukses menggantikan formulir.
@@ -248,7 +228,7 @@ export function RegistrationForm({ idPrefix, endpoint, kind, fields, submitLabel
         </a>
         {f.consent.after}
       </CheckboxField>
-      <Honeypot value={honey} onChange={setHoney} />
+      <Honeypot id={id('q7x2k')} value={honey} onChange={setHoney} />
 
       {notice && (
         <StatusBox

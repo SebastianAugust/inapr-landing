@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,13 +8,13 @@
       name="description"
       content="INAPR (Indonesian Association for Pattern Recognition) adalah komunitas nasional peneliti dan praktisi pengenalan pola, anggota resmi Indonesia pada International Association for Pattern Recognition (IAPR)."
     />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <!--
-      Warna bilah browser. Nilai = --bg di src/styles/tokens.css (Terang / Gelap).
-      Script tema di bawah dan src/hooks/useTheme.ts menyamakan keduanya dengan tema yang tampil.
+      Tema default TERANG (juga bila OS gelap). color-scheme gelap hanya lewat CSS :root[data-theme='dark'].
+      Warna bilah browser = --bg tema terang di src/styles/tokens.css; script tema di bawah dan
+      src/hooks/useTheme.ts menggantinya bila pengguna memilih Gelap.
     -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1e9e4" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#250001" />
+    <meta name="theme-color" content="#f1e9e4" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -49,15 +49,9 @@
           pref = localStorage.getItem('inapr-theme')
           lang = localStorage.getItem('inapr-lang')
         } catch (e) {}
-        // Pilihan tersimpan ('light'/'dark') menang; selain itu ikut tema sistem.
-        var theme = pref === 'light' || pref === 'dark' ? pref : null
-        if (!theme) {
-          var dark = false
-          try {
-            dark = window.matchMedia('(prefers-color-scheme: dark)').matches
-          } catch (e) {}
-          theme = dark ? 'dark' : 'light'
-        }
+        // DEFAULT TERANG. Hanya pilihan tersimpan ('light'/'dark') yang dipakai; tema sistem
+        // (mode gelap OS) sengaja TIDAK menentukan default.
+        var theme = pref === 'dark' ? 'dark' : 'light'
         root.setAttribute('data-theme', theme)
         root.setAttribute('lang', lang === 'en' ? 'en' : 'id')
         // Bilah browser ikut tema yang tampil (nilai = --bg di tokens.css), juga bila

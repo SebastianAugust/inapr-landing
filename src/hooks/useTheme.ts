@@ -6,23 +6,20 @@ export type Theme = 'light' | 'dark'
 interface ThemeState {
   /** Tema yang sedang tampil. */
   resolved: Theme
-  /** true = pengguna pernah menekan tombol tema (pilihan tersimpan); false = ikut sistem. */
+  /** true = pengguna pernah menekan tombol tema (pilihan tersimpan); false = default Terang. */
   explicit: boolean
 }
 
-/** Harus sama dengan script anti-flash di index.html. */
+/** Harus sama dengan script anti-flash di index.html dan config/theme.ts. */
 const STORAGE_KEY = 'inapr-theme'
-const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-function systemTheme(): Theme {
-  try {
-    return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light'
-  } catch {
-    return 'light'
-  }
-}
+/**
+ * DEFAULT TERANG pada kunjungan pertama, juga bila OS dalam mode gelap: prefers-color-scheme sengaja tidak dipakai
+ * (keputusan R12). Gelap hanya lewat tombol tema (pilihan tersimpan).
+ */
+const DEFAULT_THEME: Theme = 'light'
 
-/** Pilihan eksplisit tersimpan. Nilai lain (termasuk 'system' dari versi lama) = ikut sistem. */
+/** Pilihan eksplisit tersimpan. Nilai lain (termasuk 'system' dari versi lama) = default Terang. */
 function readSaved(): Theme | null {
   const saved = storageGet(STORAGE_KEY)
   return saved === 'light' || saved === 'dark' ? saved : null
@@ -30,17 +27,14 @@ function readSaved(): Theme | null {
 
 function initialState(): ThemeState {
   const saved = readSaved()
-  return saved ? { resolved: saved, explicit: true } : { resolved: systemTheme(), explicit: false }
+  return saved ? { resolved: saved, explicit: true } : { resolved: DEFAULT_THEME, explicit: false }
 }
 
 const IS_BROWSER = typeof document !== 'undefined'
 /** Dipakai saat prerender (tanpa DOM). Ikon tombol tetap benar karena dipilih lewat CSS data-theme. */
-const SERVER_STATE: ThemeState = { resolved: 'light', explicit: false }
+const SERVER_STATE: ThemeState = { resolved: DEFAULT_THEME, explicit: false }
 
-/**
- * Sesi tanpa localStorage: pilihan tetap disimpan di memori (state.explicit), jadi tombol
- * berfungsi dan perubahan tema sistem diabaikan sampai halaman dimuat ulang.
- */
+/** Sesi tanpa localStorage: pilihan tetap disimpan di memori, jadi tombol berfungsi sampai halaman dimuat ulang. */
 let state: ThemeState = IS_BROWSER ? initialState() : SERVER_STATE
 const listeners = new Set<() => void>()
 
@@ -65,29 +59,19 @@ function commit(next: ThemeState): void {
   listeners.forEach((listener) => listener())
 }
 
-/** Tema sistem berubah: ikut langsung, selama pengguna belum memilih sendiri. */
-function onSystemChange(): void {
-  if (!state.explicit) commit({ resolved: systemTheme(), explicit: false })
+/** Tab lain mengganti tema → ikuti (event storage). */
+function onStorage(event: StorageEvent): void {
+  if (event.key !== STORAGE_KEY) return
+  const saved = readSaved()
+  commit(saved ? { resolved: saved, explicit: true } : { resolved: DEFAULT_THEME, explicit: false })
 }
-
-let media: MediaQueryList | null = null
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  if (listeners.size === 1) {
-    try {
-      media = window.matchMedia(DARK_QUERY)
-      media.addEventListener('change', onSystemChange)
-    } catch {
-      media = null
-    }
-  }
+  if (listeners.size === 1) window.addEventListener('storage', onStorage)
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0) {
-      media?.removeEventListener('change', onSystemChange)
-      media = null
-    }
+    if (listeners.size === 0) window.removeEventListener('storage', onStorage)
   }
 }
 
