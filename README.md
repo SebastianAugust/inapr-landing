@@ -343,7 +343,7 @@ Salin `.env.example` ke `.env.local`. Semua variabel boleh kosong.
 |---|---|
 | `VITE_SITE_URL` | URL publik, mis. `https://inapr.org`. Dipakai untuk kanonik, og:url, og:image absolut, `url` di JSON-LD, dan `sitemap.xml`. Kosong = tag-tag itu dan sitemap tidak dibuat. Nilai tidak valid = build gagal. |
 | `VITE_SLIDES_BASE_URL` | Folder slide PDF webinar, mis. `/slides/`. Kosong = tombol "Slide" disembunyikan. |
-| `VITE_BASE` | Base path bila dihosting di subfolder, mis. `/inapr/`. Kosong = `/`. Jangan diisi di Vercel. Di subfolder isi juga `VITE_SITE_URL` dengan path penuh (mis. `https://inapr.org/landing/`); bila hanya domain, `config/seo-plugin.ts` menggabungkan base. Lihat docs/DEPLOY-VERCEL.md bagian D. |
+| `VITE_BASE` | Base path bila dihosting di subfolder, mis. `/inapr/`. Kosong = `/`. Jangan diisi di Vercel. `VITE_SITE_URL` tidak pernah digabung dengan base: kanonik = `VITE_SITE_URL` + rute situs; isi path hanya bila situs publik sungguh di subfolder. Lihat docs/DEPLOY-VERCEL.md bagian D. |
 
 Variabel `VITE_*` ditanam saat build: mengubahnya (juga di Vercel) butuh build ulang / redeploy.
 

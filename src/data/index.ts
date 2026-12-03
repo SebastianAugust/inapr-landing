@@ -75,6 +75,52 @@ export interface ActivitiesData {
 }
 
 /**
+ * Satu berita. Sumber: GET /api/public/news (USULAN, docs/KONTRAK-DATA.md). Tidak ada data lokal: tanpa API daftarnya kosong.
+ * String kosong = tidak ada.
+ */
+export interface NewsItem {
+  /** `[a-z0-9-]{1,120}`, dipakai di URL /berita/{slug}. */
+  slug: string
+  title: string
+  summary: string
+  /** ISO "2026-12-01". */
+  date: string
+  author: string
+  /** URL http(s) atau "". */
+  image: string
+  /** Teks biasa (baris kosong = paragraf); hanya ada pada detail. */
+  body: string
+}
+
+export interface NewsData {
+  source: string
+  /** Terbaru dulu. */
+  items: NewsItem[]
+}
+
+export type PublicationKind = 'Prosiding' | 'Jurnal' | 'Lainnya'
+
+/** Satu publikasi. Sumber: GET /api/public/publications (USULAN). */
+export interface Publication {
+  id: string
+  title: string
+  authors: string
+  /** null bila tahun tidak tercatat. */
+  year: number | null
+  kind: PublicationKind
+  /** Nama jurnal/prosiding, atau "". */
+  venue: string
+  /** URL http(s) atau "". */
+  url: string
+}
+
+export interface PublicationsData {
+  source: string
+  /** Tahun terbaru dulu; tanpa tahun di akhir. */
+  items: Publication[]
+}
+
+/**
  * Data LOKAL, di-import dinamis (chunk terpisah) supaya tidak masuk bundel awal.
  * Komponen memakai getMembers()/getArchives() dari ./api, yang jatuh ke sini bila sumber jauh tidak tersedia.
  */

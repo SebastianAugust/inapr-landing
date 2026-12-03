@@ -22,6 +22,9 @@ const ACTIVE_FOR_PAGE: Partial<Record<PageKey, string>> = {
   kegiatan: 'kegiatan',
   'kegiatan-detail': 'kegiatan',
   webinar: 'webinar',
+  publikasi: 'publikasi',
+  berita: 'berita',
+  'berita-detail': 'berita',
   anggota: 'anggota',
   kontak: 'kontak',
 }
@@ -32,7 +35,7 @@ const DESKTOP_QUERY = '(min-width: 768px)'
 /**
  * Header sticky: banner draf (ikut tergulung) + bar navigasi.
  * Home: menu = anchor section (#id). Halaman lain: menu = Tentang (/#tentang) + halaman penuh
- * (Kegiatan, Webinar, Anggota, Kontak); halaman aktif ditandai aria-current="page".
+ * (Kegiatan, Webinar, Anggota, Publikasi, Berita, Kontak); halaman aktif ditandai aria-current="page".
  * < 768px: menu, toggle, dan CTA masuk panel burger.
  * 768–1279px: dua baris (logo/toggle/CTA, lalu menu).
  * ≥ 1280px: satu baris.
@@ -54,6 +57,8 @@ export function Navbar() {
         { key: 'kegiatan', href: ROUTE.kegiatan, label: t.nav.items.kegiatan },
         { key: 'webinar', href: ROUTE.webinar, label: t.navPages.webinar },
         { key: 'anggota', href: ROUTE.anggota, label: t.nav.items.anggota },
+        { key: 'publikasi', href: ROUTE.publikasi, label: t.nav.items.publikasi },
+        { key: 'berita', href: ROUTE.berita, label: t.nav.items.berita },
         { key: 'kontak', href: ROUTE.kontak, label: t.navPages.kontak },
       ]
 

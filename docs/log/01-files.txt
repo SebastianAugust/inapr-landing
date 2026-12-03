@@ -1,0 +1,32 @@
+ M README.md
+ M config/pages.json
+ M config/seo-plugin.ts
+ M docs/DEPLOY-VERCEL.md
+ M docs/KONTRAK-DATA.md
+ M docs/ROUTING.md
+ M src/components/Footer.tsx
+ M src/components/Navbar.tsx
+ M src/components/form/RegistrationForm.tsx
+ M src/data/api.ts
+ M src/data/index.ts
+ M src/entry-server.tsx
+ M src/i18n/pages-en.ts
+ M src/i18n/pages-id.ts
+ M src/i18n/types.ts
+ M src/lib/routes.ts
+ M src/sections/Berita.tsx
+ M src/sections/Publikasi.tsx
+ M vercel.json
+?? berita-detail.html
+?? berita.html
+?? docs/log/
+?? publikasi.html
+?? src/components/NewsCard.tsx
+?? src/components/NewsList.tsx
+?? src/components/PublicationList.tsx
+?? src/entries/berita-detail.tsx
+?? src/entries/berita.tsx
+?? src/entries/publikasi.tsx
+?? src/pages/BeritaDetailPage.tsx
+?? src/pages/BeritaPage.tsx
+?? src/pages/PublikasiPage.tsx

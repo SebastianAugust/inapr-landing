@@ -213,18 +213,19 @@ Request:
 | `tahun_daftar` | integer | ya | tahun berjalan atau tahun berikutnya (landing hanya menawarkan dua nilai itu) |
 | `bukti_bayar` | string | tidak | **hanya tautan `http(s)`**, maks. 2000; tidak ada unggah berkas |
 
-Landing **tidak** mengirim persetujuan privasi (dicek di klien saja). Bila pengurus perlu bukti persetujuan, tambahkan field opsional
-`persetujuan_privasi: true` (usulan; landing perlu diubah untuk mengirimnya).
+| `persetujuan_privasi` | boolean | ya | selalu `true`: kotak persetujuan kebijakan privasi wajib dicentang sebelum formulir bisa dikirim. Server menolak (`400`) bila bukan `true` |
+
+Field `persetujuan_privasi: true` dikirim juga pada pendaftaran peserta (di bawah).
 
 ### `POST /api/public/activities/{id}/register` (peserta kegiatan)
 
 Hanya dipanggil bila `pendaftaran_dibuka` = `true`.
 
 ```json
-{ "nama": "Contoh Dua", "email": "dua@institusi.ac.id", "institusi": "Universitas Contoh" }
+{ "nama": "Contoh Dua", "email": "dua@institusi.ac.id", "institusi": "Universitas Contoh", "persetujuan_privasi": true }
 ```
 
-`nama` dan `email` seperti di atas; `institusi` opsional (2–200 bila ada, dihilangkan bila kosong).
+`nama` dan `email` seperti di atas; `institusi` opsional (2–200 bila ada, dihilangkan bila kosong); `persetujuan_privasi` selalu `true`.
 
 ### Respons POST dan arti di landing
 
@@ -235,7 +236,7 @@ Selain itu tidak ada sukses palsu.
 | --- | --- | --- |
 | `200` / `201` | `{"ok":true}` | "Pendaftaran diterima, status menunggu verifikasi pengurus" (anggota) / "Pendaftaran peserta diterima" |
 | `400` / `422` | `{"ok":false,"error":"pesan singkat"}` | "Server menolak data: {error}" (maks. 200 karakter, tampil sebagai teks). Pakai juga untuk pendaftaran peserta yang **ditutup** |
-| `409` | `{"ok":false,"error":"…"}` | "Data ini sudah pernah didaftarkan" |
+| `409` | `{"ok":false,"error":"…"}` | "Data ini sudah pernah didaftarkan". **Tidak dipakai server** (lihat keputusan duplikat di bawah); landing tetap menanganinya bila suatu hari muncul |
 | `429` | `{"ok":false,"error":"…"}` | "Terlalu banyak percobaan, tunggu sebentar" |
 | `500` | `{"ok":false,"error":"…"}` | "Pengiriman gagal, data belum tersimpan" |
 | `404`, `405`, `502`, `503`, `504`, jaringan putus, timeout 8 dtk, badan bukan JSON (mis. HTML), `2xx` tanpa `ok:true` | — | "Pendaftaran online belum aktif": data **tidak** terkirim, pengguna diarahkan ke `/kontak` |
@@ -254,7 +255,7 @@ Landing hanyalah antarmuka; **semua kontrol keamanan ada di backend**:
 5. **Honeypot**: honeypot landing hanya di klien (kolom `alamat_web`; bila terisi formulir tidak mengirim apa pun), jadi server tidak melihatnya.
    Server tetap butuh rate limit dan, bila perlu, honeypot/captcha miliknya sendiri.
 6. **Tidak mengembalikan data privat**: respons sukses hanya `{ "ok": true }` (tanpa id, tanpa gema data). Pesan galat singkat dan tidak membocorkan
-   detail internal (tanpa stack trace, tanpa nama tabel). Pertimbangkan `409` vs `200` generik untuk email yang sudah terdaftar (risiko enumerasi email).
+   detail internal (tanpa stack trace, tanpa nama tabel). **Keputusan duplikat email:** untuk email yang sudah terdaftar server TETAP menjawab `200 {"ok":true}` (tanpa membocorkan keberadaan email; duplikat ditangani pengurus saat verifikasi). Status `409` tidak dipakai.
 7. **CORS same-origin**: tidak mengirim header `Access-Control-Allow-Origin` untuk POST; periksa `Origin`/`Sec-Fetch-Site` agar hanya situs sendiri yang bisa
    mengirim (mitigasi CSRF). Tanpa `Set-Cookie`.
 8. **Penyimpanan data pendaftaran**: status awal "menunggu verifikasi"; email dinormalisasi (huruf kecil, dipangkas); jangan mencatat badan permintaan
@@ -305,9 +306,56 @@ Catatan: sumber jauh yang menjawab sukses menggantikan seluruh data lokal. Angka
 * Mode (b): Supabase sudah mengirim header CORS. Tidak ada proxy.
 * Landing tidak mengirim cookie (`credentials: 'omit'`).
 
+## Berita dan publikasi (USULAN, backend belum ada)
+
+> **Status: USULAN.** Backend akan mengikuti kontrak ini PERSIS. Landing sudah menerapkannya dan bekerja tanpa backend:
+> tanpa API (tidak ada/gagal/timeout/kosong) halaman `/berita` dan `/publikasi` menampilkan "Belum ada berita/publikasi" (tidak ada konten karangan),
+> sedangkan section #berita dan #publikasi di home mempertahankan konten placeholder. Kode: `src/data/api.ts` (`getNews`, `getNewsItem`, `getPublications`).
+> Berita dikelola lewat halaman admin (di luar landing). Same-origin, path absolut `/api/public/…`, GET, tanpa cookie, timeout 4 detik, maks. badan 2 MB (seperti kegiatan).
+
+### `GET /api/public/news`
+
+`200`, hanya berita berstatus **terbit**. Server mengurutkan terbaru dulu (klien tetap mengurutkan ulang menurut `tanggal`).
+
+```json
+{ "items": [ { "slug": "rapat-anggota-2026", "judul": "Rapat Anggota 2026", "ringkasan": "Ringkasan singkat.", "tanggal": "2026-12-01", "penulis": "Tim INAPR", "gambar_url": "https://example.org/gambar.jpg" } ] }
+```
+
+| Field | Tipe | Wajib | Batas / aturan |
+| --- | --- | --- | --- |
+| `items` | array | ya | **maks. 500** item diproses |
+| `slug` | string | ya | `[a-z0-9-]{1,120}` (dipakai di URL `/berita/{slug}`); tidak valid → item dibuang. Stabil |
+| `judul` | string | ya | maks. 200; kosong → item dibuang |
+| `ringkasan` | string | tidak | maks. 500 |
+| `tanggal` | string | ya | `YYYY-MM-DD` (timestamp ISO dipotong); tidak valid → item dibuang |
+| `penulis` | string \| null | tidak | maks. 200 |
+| `gambar_url` | string \| null | tidak | **hanya `http(s)`**, maks. 2000; selain itu → tanpa gambar |
+
+### `GET /api/public/news/{slug}`
+
+`200`, `{ "item": { …field di atas…, "isi": "…" } }`. `isi` = **teks biasa**, baris kosong = paragraf, maks. **20000** karakter, **BUKAN HTML** (dirender sebagai teks; tag tampil apa adanya).
+`404` + `{"ok":false,"error":"not_found"}` bila tidak ada / belum terbit. Bila endpoint ini gagal, landing mencari slug di daftar (tanpa `isi`: hanya ringkasan); bila tetap tidak ada, menampilkan "Berita tidak ditemukan".
+
+### `GET /api/public/publications`
+
+```json
+{ "items": [ { "id": 1, "judul": "Judul Makalah", "penulis": "A. Satu, B. Dua", "tahun": 2019, "jenis": "Prosiding", "sumber": "ICPR 2018", "url": "https://example.org/makalah" } ] }
+```
+
+| Field | Tipe | Wajib | Batas / aturan |
+| --- | --- | --- | --- |
+| `items` | array | ya | **maks. 500** item diproses; landing mengurutkan ulang (tahun terbaru dulu; tanpa tahun di akhir) |
+| `id` | string \| number | ya | `[A-Za-z0-9_-]{1,100}`; tidak valid → item dibuang |
+| `judul` | string | ya | maks. 300; kosong → item dibuang |
+| `penulis` | string \| null | tidak | maks. 300 |
+| `tahun` | integer \| null | tidak | 1900–2100; selain itu → tanpa tahun |
+| `jenis` | string | tidak | `Prosiding` / `Jurnal` / `Lainnya` (tidak peka huruf besar); nilai lain → `Lainnya` |
+| `sumber` | string \| null | tidak | nama jurnal/prosiding, maks. 300 |
+| `url` | string \| null | tidak | **hanya `http(s)`**, maks. 2000 |
+
+Larangan data sensitif sama seperti endpoint publik lain. Header cache yang disarankan sama (`s-maxage=300`).
+Fallback publikasi lokal: tidak ada (`KONTEN-LAMA.md` tidak memuat fakta publikasi).
+
 ## Menyusul
 
-* **Kegiatan** (`activities`) dan pendaftaran: kontrak USULAN ada di bagian "Kegiatan dan pendaftaran" di atas (halaman `/kegiatan`, `/kegiatan/{id}`, `/daftar`).
-  Kartu di section #kegiatan di home masih konten statis di `src/i18n`.
-* **Berita** (`/api/public/news`) dan **publikasi**: belum ada sumber data; halaman `/berita` dan `/publikasi` belum dibuat.
 * Foto/ikon anggota, filter institusi, dan `papers` sengaja belum ada di UI.

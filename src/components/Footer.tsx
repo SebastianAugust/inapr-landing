@@ -33,8 +33,8 @@ export function Footer() {
           <FooterLink href={ROUTE.kegiatan}>{t.nav.items.kegiatan}</FooterLink>
           <FooterLink href={ROUTE.webinar}>{t.navPages.webinar}</FooterLink>
           <FooterLink href={ROUTE.anggota}>{t.nav.items.anggota}</FooterLink>
-          <FooterLink href={section('publikasi')}>{t.nav.items.publikasi}</FooterLink>
-          <FooterLink href={section('berita')}>{t.nav.items.berita}</FooterLink>
+          <FooterLink href={ROUTE.publikasi}>{t.nav.items.publikasi}</FooterLink>
+          <FooterLink href={ROUTE.berita}>{t.nav.items.berita}</FooterLink>
         </FooterColumn>
 
         <FooterColumn title={t.footer.organization}>

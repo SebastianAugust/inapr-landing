@@ -5,7 +5,8 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/kegiatan/:id", "destination": "/kegiatan-detail" }
+    { "source": "/kegiatan/:id", "destination": "/kegiatan-detail" },
+    { "source": "/berita/:slug", "destination": "/berita-detail" }
   ],
   "headers": [
     {

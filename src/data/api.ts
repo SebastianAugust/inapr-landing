@@ -21,6 +21,11 @@ import {
   type ActivityKind,
   type Member,
   type MembersData,
+  type NewsData,
+  type NewsItem,
+  type Publication,
+  type PublicationKind,
+  type PublicationsData,
   type Webinar,
   type WebinarsData,
 } from './index'
@@ -29,6 +34,8 @@ const TIMEOUT_MS = 4000
 const MAX_MEMBERS = 2000
 const MAX_ARCHIVES = 500
 const MAX_ACTIVITIES = 1000
+const MAX_NEWS = 500
+const MAX_PUBLICATIONS = 500
 /** Batas ukuran badan respons (hanya bila server mengirim Content-Length). */
 const MAX_BODY_BYTES = 2_000_000
 
@@ -132,7 +139,10 @@ async function fetchBody(source: Source, path: string, supabasePath: string | nu
 }
 
 /** GET daftar → array mentah (belum divalidasi per item), atau null bila gagal. Tidak pernah melempar. */
-async function fetchItems(resource: 'members' | 'archives' | 'activities', source: Source): Promise<unknown[] | null> {
+async function fetchItems(
+  resource: 'members' | 'archives' | 'activities' | 'news' | 'publications',
+  source: Source,
+): Promise<unknown[] | null> {
   const supabasePath =
     resource === 'members' ? SUPABASE_MEMBERS : resource === 'archives' ? SUPABASE_ARCHIVES : null
   const body = await fetchBody(source, resource, supabasePath)
@@ -246,6 +256,61 @@ function toActivity(raw: unknown): Activity | null {
   }
 }
 
+const NEWS_SLUG = /^[a-z0-9-]{1,120}$/
+const PUBLICATION_ID = /^[A-Za-z0-9_-]{1,100}$/
+
+/** Teks multibaris (baris kosong = paragraf), tanpa HTML: dipangkas dan dibatasi, baris baru dipertahankan. */
+function longText(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max) : ''
+}
+
+/**
+ * { slug, judul, ringkasan, tanggal, penulis, gambar_url, isi? } → NewsItem. Kontrak USULAN (docs/KONTRAK-DATA.md).
+ * slug tidak aman untuk URL, judul kosong, atau tanggal tidak valid → dibuang.
+ */
+function toNews(raw: unknown): NewsItem | null {
+  if (!isRecord(raw)) return null
+  const slug = typeof raw.slug === 'string' ? raw.slug : ''
+  const title = text(raw.judul, 200)
+  const date = isoDate(raw.tanggal)
+  if (!NEWS_SLUG.test(slug) || !title || !date) return null
+  return {
+    slug,
+    title,
+    summary: text(raw.ringkasan, 500),
+    date,
+    author: text(raw.penulis, 200),
+    image: httpUrl(raw.gambar_url),
+    body: longText(raw.isi, 20000),
+  }
+}
+
+/** "Prosiding"/"Jurnal" (tidak peka huruf besar) → itu sendiri; selain itu Lainnya. */
+function publicationKind(value: unknown): PublicationKind {
+  const raw = text(value, 40).toLowerCase()
+  if (raw === 'prosiding') return 'Prosiding'
+  if (raw === 'jurnal') return 'Jurnal'
+  return 'Lainnya'
+}
+
+/** { id, judul, penulis, tahun, jenis, sumber, url } → Publication. Kontrak USULAN. id tidak aman atau judul kosong → dibuang. */
+function toPublication(raw: unknown): Publication | null {
+  if (!isRecord(raw)) return null
+  const idValue = typeof raw.id === 'number' ? String(raw.id) : text(raw.id, 100)
+  const title = text(raw.judul, 300)
+  if (!PUBLICATION_ID.test(idValue) || !title) return null
+  const year = typeof raw.tahun === 'number' && Number.isInteger(raw.tahun) && raw.tahun >= 1900 && raw.tahun <= 2100 ? raw.tahun : null
+  return {
+    id: idValue,
+    title,
+    authors: text(raw.penulis, 300),
+    year,
+    kind: publicationKind(raw.jenis),
+    venue: text(raw.sumber, 300),
+    url: httpUrl(raw.url),
+  }
+}
+
 function mapAll<T>(items: unknown[], max: number, map: (raw: unknown) => T | null): T[] {
   const result: T[] = []
   for (const raw of items.slice(0, max)) {
@@ -336,3 +401,48 @@ export async function getActivity(id: string): Promise<Activity | null> {
   const list = await getActivities()
   return list.items.find((activity) => activity.id === id) ?? null
 }
+
+/**
+ * Daftar berita (terbaru dulu). Kontrak USULAN: GET /api/public/news. Hanya lewat API; tanpa API/gagal/kosong → daftar kosong
+ * (halaman menampilkan "Belum ada berita"; tidak ada berita karangan).
+ */
+export const getNews = once<NewsData>(async () => {
+  if (SOURCE?.kind === 'api') {
+    const raw = await fetchItems('news', SOURCE)
+    const items = raw ? mapAll(raw, MAX_NEWS, toNews) : []
+    items.sort((a, b) => b.date.localeCompare(a.date))
+    if (items.length) return { source: SOURCE.kind, items }
+    if (raw) warn('Sumber berita kosong/tidak valid')
+  }
+  return { source: 'none', items: [] }
+})
+
+/**
+ * Satu berita menurut slug, lengkap dengan isi. Kontrak USULAN: GET /api/public/news/{slug} -> { item: {...} }.
+ * Bila endpoint gagal, dicari di daftar (tanpa isi). null = tidak ditemukan.
+ */
+export async function getNewsItem(slug: string): Promise<NewsItem | null> {
+  if (!NEWS_SLUG.test(slug)) return null
+  if (SOURCE?.kind === 'api') {
+    const body = await fetchBody(SOURCE, `news/${encodeURIComponent(slug)}`, null)
+    const item = isRecord(body) ? toNews(body.item) : null
+    if (item && item.slug === slug) return item
+  }
+  const list = await getNews()
+  return list.items.find((news) => news.slug === slug) ?? null
+}
+
+/**
+ * Daftar publikasi (tahun terbaru dulu). Kontrak USULAN: GET /api/public/publications. Hanya lewat API; tanpa API/gagal/kosong →
+ * daftar kosong (KONTEN-LAMA.md tidak memuat fakta publikasi, jadi tidak ada fallback lokal).
+ */
+export const getPublications = once<PublicationsData>(async () => {
+  if (SOURCE?.kind === 'api') {
+    const raw = await fetchItems('publications', SOURCE)
+    const items = raw ? mapAll(raw, MAX_PUBLICATIONS, toPublication) : []
+    items.sort((a, b) => (b.year ?? -1) - (a.year ?? -1))
+    if (items.length) return { source: SOURCE.kind, items }
+    if (raw) warn('Sumber publikasi kosong/tidak valid')
+  }
+  return { source: 'none', items: [] }
+})

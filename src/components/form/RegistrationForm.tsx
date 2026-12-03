@@ -130,11 +130,14 @@ export function RegistrationForm({ idPrefix, endpoint, kind, fields, submitLabel
           institusi: clean(institusi),
           tahun_daftar: Number(tahun),
           ...(bukti.trim() ? { bukti_bayar: bukti.trim() } : {}),
+          // Kotak persetujuan wajib sudah dicentang (validate); dikirim sebagai bukti persetujuan.
+          persetujuan_privasi: true,
         }
       : {
           nama: clean(nama),
           email: email.trim(),
           ...(clean(institusi) ? { institusi: clean(institusi) } : {}),
+          persetujuan_privasi: true,
         }
     setSending(true)
     const result = await postJson(endpoint, body)

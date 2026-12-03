@@ -30,7 +30,7 @@ Header di `vercel.json`:
 - Semua rute, **sementara**: `X-Robots-Tag: noindex, nofollow` (lihat bagian E).
 
 Situs multi-halaman statis (tanpa SPA): `cleanUrls` melayani `/daftar` dari `daftar.html`, dan satu rewrite memetakan
-`/kegiatan/:id` ke `kegiatan-detail.html`. Tabel rute lengkap dan padanan untuk Next: [ROUTING.md](ROUTING.md).
+`/kegiatan/:id` ke `kegiatan-detail.html` (dan `/berita/:slug` ke `berita-detail.html`). Tabel rute lengkap dan padanan untuk Next: [ROUTING.md](ROUTING.md).
 Alamat lain (mis. `/abc`) menampilkan `404.html` dengan status 404.
 Saat `DRAFT_NOINDEX` dimatikan: halaman formulir (`/daftar`, `/kegiatan/*`) dan 404 tetap `noindex` lewat meta robots;
 sitemap hanya memuat halaman yang boleh diindeks.
@@ -141,12 +141,20 @@ build ulang, jadi setiap perubahan butuh redeploy.
 Nilai `VITE_SITE_URL` yang tidak valid (mis. tanpa `https://`) membuat build gagal dengan
 pesan jelas; perbaiki nilainya lalu redeploy.
 
-### Disematkan di subfolder (mis. `https://inapr.org/landing/`)
+### Disematkan di subfolder atau di app Next (`/landing/`)
 
-Bila landing dihosting di subfolder domain (bukan root), dua variabel harus selaras:
+Kanonik, `og:url`, `url` JSON-LD, dan `sitemap.xml` selalu = `VITE_SITE_URL` + **rute situs** dari `config/pages.json`
+(mis. `https://inapr.org/daftar`). Base build (`VITE_BASE` / `--base=/landing/`) **tidak pernah** ditambahkan ke alamat itu,
+karena situs publik melayani `/daftar` lewat rewrite (docs/ROUTING.md), bukan `/landing/daftar`. Jadi untuk build embed isi
+`VITE_SITE_URL=https://inapr.org` saja (tanpa `/landing/`).
 
-| Key | Value |
-|---|---|
+Hanya aset yang mengikuti base build: `og:image`, `twitter:image`, ikon, JS/CSS (`https://inapr.org/landing/og.png`).
+
+Bila situs publik sungguh berada di subfolder (alamat halaman `https://inapr.org/sub/daftar`), pemilik menaruh path itu
+di `VITE_SITE_URL` (`https://inapr.org/sub/`); rute situs ditambahkan di belakangnya. `public/404.html` memakai alamat absolut
+khusus Vercel (`/favicon.svg`, `/`), jadi tidak untuk subfolder.
+
+---|---|
 | `VITE_BASE` (atau `vite build --base=/landing/`) | `/landing/` |
 | `VITE_SITE_URL` | **path penuh**: `https://inapr.org/landing/` |
 

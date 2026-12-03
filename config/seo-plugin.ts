@@ -93,18 +93,21 @@ export function parseSiteUrl(raw: string | undefined): URL | null {
 
 /**
  * Meta SEO yang bergantung pada build/env:
- * - og:image + twitter:image (absolut bila VITE_SITE_URL ada), kanonik + og:url (hanya bila ada);
- *   base build (subfolder) digabungkan bila VITE_SITE_URL tidak memuat path
+ * - kanonik + og:url + sitemap = VITE_SITE_URL + rute situs (config/pages.json); base build TIDAK pernah ditambahkan
+ *   (situs publik melayani /daftar lewat rewrite, bukan /landing/daftar). Situs di subfolder sungguhan: taruh
+ *   path itu di VITE_SITE_URL (https://host/sub/)
+ * - og:image + twitter:image + ikon = aset, memakai base build (absolut bila VITE_SITE_URL ada)
  * - JSON-LD Organization
  * - preload font judul + isi, dan prefetch chunk engine (hanya build, nama file ber-hash)
  * - robots.txt selalu; sitemap.xml hanya bila VITE_SITE_URL ada dan bukan draf
  * - meta robots noindex selama DRAFT_NOINDEX
  */
 export function seo(siteUrl: string | undefined): Plugin {
-  const configured = parseSiteUrl(siteUrl)
-  let site = configured
+  const site = parseSiteUrl(siteUrl)
   let base = '/'
-  const absolute = (path: string) => (site ? new URL(path, site).href : `${base}${path}`)
+  /** Aset (og:image): base build. Base "/" → di bawah VITE_SITE_URL; base subfolder (/landing/) → origin + base. */
+  const absolute = (path: string) =>
+    site ? new URL(base === '/' ? path : `${base}${path}`, base === '/' ? site : site.origin).href : `${base}${path}`
   let ssr = false
 
   /** Alamat kanonik halaman: situs + rute tanpa slash awal ("/" = situs itu sendiri). Hanya dipakai bila `site` ada. */
@@ -117,13 +120,6 @@ export function seo(siteUrl: string | undefined): Plugin {
     name: 'inapr-seo',
     configResolved(config) {
       base = config.base
-      // Dihosting di subfolder (--base=/landing/ atau VITE_BASE) tetapi VITE_SITE_URL hanya domain
-      // (tanpa path): gabungkan base, supaya kanonik/og:url/og:image/sitemap menunjuk ke alamat sebenarnya
-      // (https://inapr.org → https://inapr.org/landing/). VITE_SITE_URL yang sudah memuat path dipakai apa adanya.
-      site =
-        configured && configured.pathname === '/' && base.startsWith('/') && base !== '/'
-          ? new URL(base, configured)
-          : configured
       ssr = Boolean(config.build.ssr)
     },
     configureServer(server) {

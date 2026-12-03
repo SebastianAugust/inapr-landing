@@ -12,6 +12,9 @@ export type PageKey =
   | 'kegiatan'
   | 'kegiatan-detail'
   | 'webinar'
+  | 'publikasi'
+  | 'berita'
+  | 'berita-detail'
   | 'anggota'
   | 'kontak'
   | 'privasi'
@@ -22,6 +25,8 @@ export const ROUTE = {
   daftar: '/daftar',
   kegiatan: '/kegiatan',
   webinar: '/webinar',
+  publikasi: '/publikasi',
+  berita: '/berita',
   anggota: '/anggota',
   kontak: '/kontak',
   privasi: '/privasi',
@@ -37,6 +42,11 @@ export function siteHref(route: SiteRoute, hash?: string): string {
 /** Detail kegiatan: "/kegiatan/{id}". */
 export function activityHref(id: string): string {
   return `/kegiatan/${encodeURIComponent(id)}`
+}
+
+/** Detail berita: "/berita/{slug}". */
+export function newsHref(slug: string): string {
+  return `/berita/${encodeURIComponent(slug)}`
 }
 
 /** Anchor section: di home cukup "#id" (scroll dalam halaman), di halaman lain "/#id". */

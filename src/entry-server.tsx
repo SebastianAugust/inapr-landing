@@ -4,12 +4,15 @@ import App from './App'
 import { id } from './i18n/id'
 import type { PageKey } from './lib/routes'
 import { AnggotaPage } from './pages/AnggotaPage'
+import { BeritaDetailPage } from './pages/BeritaDetailPage'
+import { BeritaPage } from './pages/BeritaPage'
 import { DaftarPage } from './pages/DaftarPage'
 import { KegiatanDetailPage } from './pages/KegiatanDetailPage'
 import { KegiatanPage } from './pages/KegiatanPage'
 import { KontakPage } from './pages/KontakPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivasiPage } from './pages/PrivasiPage'
+import { PublikasiPage } from './pages/PublikasiPage'
 import { WebinarPage } from './pages/WebinarPage'
 
 const PAGES: Record<PageKey, ComponentType> = {
@@ -18,6 +21,9 @@ const PAGES: Record<PageKey, ComponentType> = {
   kegiatan: KegiatanPage,
   'kegiatan-detail': KegiatanDetailPage,
   webinar: WebinarPage,
+  publikasi: PublikasiPage,
+  berita: BeritaPage,
+  'berita-detail': BeritaDetailPage,
   anggota: AnggotaPage,
   kontak: KontakPage,
   privasi: PrivasiPage,

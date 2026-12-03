@@ -22,6 +22,9 @@ Hosting bertugas memetakan rute situs → berkas.
 | `/kegiatan` | `kegiatan.html` | Daftar kegiatan + filter + pencarian | ya |
 | `/kegiatan/{id}` | `kegiatan-detail.html` | Detail kegiatan (+ formulir peserta bila dibuka); `id` dibaca dari URL di klien | **selalu noindex** |
 | `/webinar` | `webinar.html` | Arsip webinar lengkap | ya |
+| `/publikasi` | `publikasi.html` | Daftar publikasi + filter jenis/tahun + pencarian | ya |
+| `/berita` | `berita.html` | Daftar berita + pencarian | ya |
+| `/berita/{slug}` | `berita-detail.html` | Detail berita; `slug` dibaca dari URL di klien | **selalu noindex** |
 | `/anggota` | `anggota.html` | Direktori anggota (nama + institusi) | ya |
 | `/kontak` | `kontak.html` | Alamat/kontak resmi | ya |
 | `/privasi` | `privasi.html` | Draf kebijakan privasi | ya |
@@ -29,6 +32,8 @@ Hosting bertugas memetakan rute situs → berkas.
 
 "ya" berarti ikut sitemap dan tanpa `noindex` **setelah** `DRAFT_NOINDEX` dimatikan (`config/seo-plugin.ts`, lihat
 `docs/DEPLOY-VERCEL.md` bagian (e)). Selama draf semua halaman `noindex`.
+
+`/berita/{slug}`: `slug` hanya `[a-z0-9-]` (maks. 120); dibaca dari segmen terakhir path setelah `/berita/`, atau `?slug=`.
 
 `/kegiatan/{id}`: `id` hanya huruf, angka, `-`, `_` (maks. 100 karakter). Halaman membaca segmen terakhir path setelah
 `/kegiatan/`; bila tidak ada, memakai `?id=`.
@@ -39,7 +44,10 @@ Hosting bertugas memetakan rute situs → berkas.
 
 ```json
 "cleanUrls": true,
-"rewrites": [{ "source": "/kegiatan/:id", "destination": "/kegiatan-detail" }]
+"rewrites": [
+  { "source": "/kegiatan/:id", "destination": "/kegiatan-detail" },
+  { "source": "/berita/:slug", "destination": "/berita-detail" }
+]
 ```
 
 `cleanUrls` melayani `/daftar` dari `daftar.html` (dan mengalihkan `/daftar.html` ke `/daftar`). `404.html` otomatis dipakai Vercel
@@ -62,6 +70,9 @@ async rewrites() {
       { source: '/kegiatan',       destination: '/landing/kegiatan.html' },
       { source: '/kegiatan/:id',   destination: '/landing/kegiatan-detail.html' },
       { source: '/webinar',        destination: '/landing/webinar.html' },
+      { source: '/publikasi',      destination: '/landing/publikasi.html' },
+      { source: '/berita',         destination: '/landing/berita.html' },
+      { source: '/berita/:slug',   destination: '/landing/berita-detail.html' },
       { source: '/anggota',        destination: '/landing/anggota.html' },
       { source: '/kontak',         destination: '/landing/kontak.html' },
       { source: '/privasi',        destination: '/landing/privasi.html' },
@@ -79,9 +90,9 @@ Catatan:
   ingin tampilan yang sama.
 * Halaman statis ini tidak berubah setelah build; jangan menaruh `Cache-Control: immutable` pada `*.html` (hanya pada
   `/landing/assets/*`).
-* Kanonik/sitemap: `VITE_SITE_URL` dengan base `/landing/` menghasilkan kanonik `https://host/landing/daftar` (konvensi yang
-  sama dengan home → `https://host/landing/`). Bila situs publik sebenarnya `/daftar`, isi `VITE_SITE_URL` dengan alamat
-  tanpa `/landing/` DAN pastikan tidak digabung base: lihat `docs/DEPLOY-VERCEL.md`.
+* Kanonik/sitemap: `VITE_SITE_URL` + rute situs (`https://host/daftar`), **tanpa pernah** menambahkan base build `/landing/`
+  (situs publik melayani `/daftar` lewat rewrite di atas, bukan `/landing/daftar`). Hanya aset (`og:image`, ikon) memakai base build
+  (`https://host/landing/og.png`). Bila situs sungguh dihosting di subfolder, taruh path itu di `VITE_SITE_URL` (`https://host/sub/`).
 
 ## Dev dan preview lokal
 

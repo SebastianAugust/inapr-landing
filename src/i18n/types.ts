@@ -256,6 +256,46 @@ export interface PagesCopy {
       success: SuccessCopy
     }
   }
+  beritaPage: {
+    eyebrow: string
+    title: Title
+    sub: string
+    searchLabel: string
+    searchPlaceholder: string
+    showing: (from: number, to: number, total: number) => string
+    /** Ada berita tetapi tidak ada yang cocok dengan pencarian. */
+    empty: string
+    /** Belum ada berita sama sekali (API tidak ada / kosong). */
+    none: string
+    paginationLabel: string
+    read: string
+    by: (author: string) => string
+  }
+  beritaDetail: {
+    back: string
+    kicker: string
+    notFound: { title: string; body: string; cta: string }
+    /** Detail tidak tersedia (hanya ringkasan dari daftar). */
+    noBody: string
+  }
+  publikasiPage: {
+    eyebrow: string
+    title: Title
+    sub: string
+    searchLabel: string
+    searchPlaceholder: string
+    kindLabel: string
+    yearLabel: string
+    allKinds: string
+    allYears: string
+    kinds: Record<'Prosiding' | 'Jurnal' | 'Lainnya', string>
+    showing: (from: number, to: number, total: number) => string
+    empty: string
+    none: string
+    paginationLabel: string
+    open: string
+    undated: string
+  }
   webinarPage: { eyebrow: string; title: Title; sub: string }
   anggotaPage: { eyebrow: string; title: Title; sub: string; institution: string }
   kontak: {
